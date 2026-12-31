@@ -1,14 +1,32 @@
-"""
+"""Limitation framing: how abstracts describe limits, risk and failure over time.
+
+Steps
+-----
+1. Flag abstracts that contain failure, capability, hedging or ethics keywords.
+2. Plot the share of abstracts in each group by five-year period.
+3. Measure how far the average Sentence-BERT embedding moves between periods.
+4. Train a logistic regression to find the words that separate early papers
+   (before 2010) from late papers (2015 onwards).
+
+Needs ``data/processed/cleaned_dataset.parquet`` from ``DataLoading.py``. The
+first run computes the embeddings and saves them to ``data/embeddings/``.
+
 Created on Tue Mar 31 20:50:27 2026
 
 @author: Zahra A.
 """
 
+from pathlib import Path
+
 from datasets import load_dataset
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_PATH = ROOT / "data" / "processed" / "cleaned_dataset.parquet"
+EMBEDDINGS_PATH = ROOT / "data" / "embeddings" / "abstract_embeddings.npy"
 
 dataset = load_dataset(
     "parquet",
-    data_files="/Users/zehra/cleaned_dataset.parquet",
+    data_files=str(DATA_PATH),
     split="train"
 )
 
@@ -62,15 +80,11 @@ hedging_terms = ["may", "might", "could", "possibly", "likely",
 ethics_terms = ["bias", "fairness", "ethical", "privacy",
                 "risk", "harm", "safety", "societal"]
 
-"""
-Check whether any term from a given list appears in the text.
-
-Returns 1 if at least one term is present, otherwise 0.
-Used to create binary indicators for limitation categories.
-
-"""
-
 def contains_term(text, terms):
+    """Return 1 if any term appears in the text, otherwise 0.
+
+    Terms match inside longer words, so "limit" also matches "limiting".
+    """
     return int(any(term in text for term in terms))
 
 df["failure_present"] = df["abstract_text"].apply(lambda x: contains_term(x, failure_terms))
@@ -110,6 +124,7 @@ plt.show()
 
 #Frequency - "how strongly is it expressed?" 
 def count_terms(text, terms):
+    """Return the total number of times the terms appear in the text."""
     return sum(text.count(term) for term in terms)
 
 #Main comparison - failure vs ethics
@@ -155,45 +170,30 @@ plt.xticks(rotation=45)
 plt.show()
 
 
-#from sentence_transformers import SentenceTransformer
-
-"""
-Generate semantic embeddings for each abstract using a lightweight
-Sentence-BERT model.
-
-A smaller model is used here to keep runtime manageable while still
-capturing semantic similarity between abstracts.
-"""
-
-#model = SentenceTransformer("all-MiniLM-L6-v2")
-
-#embeddings = model.encode(
-#    df["abstract_text"].tolist(),
-#    convert_to_numpy=True,
-#   show_progress_bar=True,
-#    batch_size=32)
-
-#print("Embedding shape:", embeddings.shape)
-
-#import numpy as np
-
-"""
-Save embeddings to disk so they don’t need to be recomputed.
-"""
-
-#np.save("/Users/zehra/abstract_embeddings.npy", embeddings)
-
-#print("Embeddings saved successfully.")
-
 import numpy as np
 from numpy.linalg import norm
 
 """
-Load the above precomputed embeddings.
+Load the Sentence-BERT embeddings, or compute them on the first run.
 
+A small model (all-MiniLM-L6-v2) keeps the runtime manageable while still
+capturing semantic similarity between abstracts.
 """
 
-load_embeddings = np.load("/Users/zehra/abstract_embeddings.npy")
+if EMBEDDINGS_PATH.exists():
+    load_embeddings = np.load(EMBEDDINGS_PATH)
+else:
+    from sentence_transformers import SentenceTransformer
+
+    model = SentenceTransformer("all-MiniLM-L6-v2")
+    load_embeddings = model.encode(
+        df["abstract_text"].tolist(),
+        convert_to_numpy=True,
+        show_progress_bar=True,
+        batch_size=32)
+    EMBEDDINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    np.save(EMBEDDINGS_PATH, load_embeddings)
+
 print("Loaded embeddings:", load_embeddings.shape)
 
 """
