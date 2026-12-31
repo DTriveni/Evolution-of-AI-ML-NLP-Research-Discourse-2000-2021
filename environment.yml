@@ -1,20 +1,21 @@
 name: text_analytics
 channels:
-  - huggingface
-  - pytorch
   - conda-forge
-  - defaults
 dependencies:
+  - python=3.11
   - jupyterlab
-  - gensim>=4.1.2
-  - scikit-learn
-  - datasets
-  - ipywidgets
-  - nltk
-  - matplotlib
-  - pytorch
-  - transformers
+  - numpy
+  - pandas
+  - pyarrow
   - scipy
-  - python-crfsuite
-  - accelerate
-prefix: /Users/es1595/opt/anaconda3/envs/data_analytics
+  - scikit-learn
+  - matplotlib
+  - seaborn
+  - nltk
+  - gensim>=4.3
+  - wordcloud
+  - umap-learn
+  - tqdm
+  - datasets
+  - sentence-transformers
+  - pytest
